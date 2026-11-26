@@ -10,6 +10,7 @@ from pathlib import Path
 import numpy as np
 
 from visionflow.analytics.events import AnalyticsEvent, EventManager
+from visionflow.analytics.heatmap import HeatmapAnalytics
 from visionflow.analytics.line_counter import LineCounterAnalytics
 from visionflow.analytics.zones import ZoneAnalyticsManager
 from visionflow.config import PipelineConfig
@@ -81,6 +82,7 @@ class AnalyticsPipeline:
         # Initialize analytics
         self.line_counter = LineCounterAnalytics(config.analytics.line_counter)
         self.zone_manager = ZoneAnalyticsManager(config.analytics.zones)
+        self.heatmap = HeatmapAnalytics(config.analytics.heatmap)
         self.event_manager = EventManager(log_path=event_log_path)
 
         # Initialize visualizer
@@ -133,6 +135,10 @@ class AnalyticsPipeline:
         zone_events = self.zone_manager.update(tracked, frame_idx, timestamp)
         new_events.extend(zone_events)
 
+        if self.config.analytics.heatmap.enabled and len(tracked) > 0:
+            coords = [(int((box[0] + box[2]) / 2), int(box[3])) for box in tracked.xyxy]
+            self.heatmap.update(frame.shape[:2], coords)
+
         for ev in new_events:
             self.event_manager.publish(ev)
 
@@ -140,7 +146,10 @@ class AnalyticsPipeline:
 
         # Stage 4: Visual Annotations
         t0 = time.perf_counter()
-        annotated = self.visualizer.annotate(frame, tracked)
+        annotated = frame
+        if self.config.analytics.heatmap.enabled:
+            annotated = self.heatmap.render_overlay(annotated)
+        annotated = self.visualizer.annotate(annotated, tracked)
         annotated = self.line_counter.annotate(annotated)
         annotated = self.zone_manager.annotate(annotated)
 
@@ -183,3 +192,7 @@ class AnalyticsPipeline:
         )
 
         return annotated, metrics, new_events
+
+    def get_heatmap_image(self) -> np.ndarray:
+        """Return standalone cumulative foot-traffic heatmap image."""
+        return self.heatmap.get_standalone_image()

@@ -6,7 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query, status
+from fastapi import FastAPI, HTTPException, Query, Response, status
 from fastapi.responses import HTMLResponse, StreamingResponse
 
 from visionflow.api.schemas import (
@@ -139,6 +139,22 @@ def create_app(config: PipelineConfig | None = None) -> FastAPI:
         )
 
     @app.get(
+        "/heatmap",
+        summary="Foot-Traffic Density Heatmap",
+        tags=["Analytics"],
+        responses={200: {"content": {"image/jpeg": {}}}},
+    )
+    async def get_heatmap() -> Response:
+        """Return the current cumulative foot-traffic density heatmap as a JPEG image."""
+        jpeg_bytes = service.get_heatmap_jpeg()
+        if jpeg_bytes is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Heatmap not available.",
+            )
+        return Response(content=jpeg_bytes, media_type="image/jpeg")
+
+    @app.get(
         "/",
         response_class=HTMLResponse,
         include_in_schema=False,
@@ -176,7 +192,7 @@ def create_app(config: PipelineConfig | None = None) -> FastAPI:
             <div class="panel">
                 <div class="card">
                     <h3>API Endpoints</h3>
-                    <p style="font-size: 1rem;"><a href="/metrics" target="_blank">/metrics</a> &bull; <a href="/events" target="_blank">/events</a> &bull; <a href="/docs" target="_blank">/docs</a></p>
+                    <p style="font-size: 1rem;"><a href="/metrics" target="_blank">/metrics</a> &bull; <a href="/events" target="_blank">/events</a> &bull; <a href="/heatmap" target="_blank">/heatmap</a> &bull; <a href="/docs" target="_blank">/docs</a></p>
                 </div>
                 <div class="card">
                     <h3>Pipeline Status</h3>

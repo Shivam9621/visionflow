@@ -79,3 +79,9 @@ def test_api_endpoints(synthetic_video_path: Path) -> None:
             assert "multipart/x-mixed-replace" in stream_res.headers["content-type"]
             chunk = next(stream_res.iter_bytes())
             assert b"--frame" in chunk or len(chunk) > 0
+
+        # 8. Heatmap image endpoint verification
+        res_heatmap = client.get("/heatmap")
+        assert res_heatmap.status_code == 200
+        assert res_heatmap.headers["content-type"] == "image/jpeg"
+        assert len(res_heatmap.content) > 0

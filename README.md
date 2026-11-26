@@ -22,6 +22,7 @@ VisionFlow is an end-to-end, production-ready computer vision and video analytic
 - **Spatial & Temporal Analytics:**
   - **Bidirectional Line Counter:** Directional vector crossing (`in` / `out`) anchored at target foot contact points (`Position.BOTTOM_CENTER`) to prevent boundary jitter.
   - **Polygon Zone Intrusion & Dwell Time:** Point-in-polygon containment detection with configurable minimum dwell thresholds and alert cooldown suppression.
+  - **Foot-Traffic Density Heatmap:** Cumulative 2D spatial density matrix with Gaussian smoothing, temporal decay, live video overlay blending, and standalone export.
   - **Audit Logging:** In-memory ring buffer for sub-millisecond API queries combined with persistent structured JSON Lines logging (`logs/events.jsonl`).
 - **Real-Time Telemetry & Streaming:** Built-in FastAPI application providing an MJPEG video stream (`/stream`), real-time JSON metrics (`/metrics`), event query feeds (`/events`), dynamic runtime zone updates (`POST /config/zones`), and an HTML5 web dashboard (`/`).
 - **Production Hardened & Containerized:** Multi-stage Docker image built on Debian slim, non-root unprivileged execution (`appuser:10001`), and container healthcheck probes.
@@ -192,6 +193,12 @@ The pipeline is configured via `configs/default.yaml` and validated strictly at 
 | | `polygon` | list[list[int]]| `[...]` | Ordered vertices `[[x1, y1], [x2, y2], ...]` defining zone. |
 | | `min_dwell_time_sec` | float | `2.0` | Dwell duration before firing a `ZONE_DWELL` alert. |
 | | `alert_cooldown_sec` | float | `5.0` | Minimum interval before re-alerting for the same track. |
+| **`analytics.heatmap`** | `enabled` | bool | `false` | Toggle cumulative foot-traffic density heatmap. |
+| | `decay` | float | `0.995` | Temporal decay factor applied per frame (0.0 to 1.0). |
+| | `kernel_size` | int | `31` | Gaussian smoothing kernel size (odd integer). |
+| | `sigma` | float | `15.0` | Gaussian smoothing standard deviation. |
+| | `alpha` | float | `0.45` | Overlay blending transparency against the video frame. |
+| | `colormap` | string | `"jet"` | OpenCV colormap name (`"jet"`, `"inferno"`, `"turbo"`). |
 | **`api`** | `host` | string | `"0.0.0.0"` | Network interface to bind HTTP server. |
 | | `port` | int | `8000` | Network port for HTTP and MJPEG streaming. |
 | | `stream_fps` | int | `25` | Maximum FPS rate for MJPEG stream output. |
@@ -207,6 +214,7 @@ The FastAPI service exposes the following endpoints:
 | `/` | `GET` | HTML | Interactive web console displaying live stream and status. |
 | `/health` | `GET` | JSON | Service health status, uptime, and thread liveness. |
 | `/stream` | `GET` | MJPEG | Multipart `multipart/x-mixed-replace` annotated video stream. |
+| `/heatmap` | `GET` | JPEG | Standalone cumulative foot-traffic density heatmap image. |
 | `/metrics` | `GET` | JSON | Real-time FPS, per-stage latencies (ms), counts, and active tracks. |
 | `/events` | `GET` | JSON | Recent line crossing and zone intrusion events (supports `?limit=N`). |
 | `/config/zones` | `POST` | JSON | Dynamically update polygon zones at runtime without restarting. |

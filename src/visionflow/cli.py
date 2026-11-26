@@ -33,6 +33,8 @@ def run_pipeline(args: argparse.Namespace) -> int:
         config.detector.device = args.device
     if args.conf is not None:
         config.detector.confidence_threshold = args.conf
+    if getattr(args, "heatmap", False):
+        config.analytics.heatmap.enabled = True
 
     logger.info("Initializing VideoSource from: %s", config.source.path)
     source = VideoSource(
@@ -123,6 +125,8 @@ def run_server(args: argparse.Namespace) -> int:
         config.api.port = args.port
     if args.source:
         config.source.path = args.source
+    if getattr(args, "heatmap", False):
+        config.analytics.heatmap.enabled = True
 
     logger.info("Starting VisionFlow API server on %s:%d", config.api.host, config.api.port)
     from visionflow.api.app import create_app
@@ -165,6 +169,11 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         default=None,
         help="Port number override (default from config: 8000)",
+    )
+    serve_parser.add_argument(
+        "--heatmap",
+        action="store_true",
+        help="Enable real-time foot-traffic density heatmap overlay",
     )
 
     # `run` command
@@ -214,6 +223,11 @@ def main(argv: list[str] | None = None) -> int:
         type=float,
         default=None,
         help="Confidence threshold override",
+    )
+    run_parser.add_argument(
+        "--heatmap",
+        action="store_true",
+        help="Enable real-time foot-traffic density heatmap overlay",
     )
 
     args = parser.parse_args(argv)

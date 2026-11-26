@@ -205,6 +205,15 @@ class PipelineService:
         logger.info("Dynamically updated zones: %s", names)
         return names
 
+    def get_heatmap_jpeg(self, quality: int = 85) -> bytes | None:
+        """Encode and return current standalone foot-traffic heatmap as JPEG bytes."""
+        with self._lock:
+            heatmap_img = self.pipeline.get_heatmap_image()
+
+        if heatmap_img is None:
+            return None
+        return encode_jpeg(heatmap_img, quality=quality)
+
     async def stream_mjpeg(self, target_fps: int = 25) -> AsyncIterator[bytes]:
         """Yield multipart/x-mixed-replace JPEG frames for live browser streaming."""
         interval = 1.0 / max(1, target_fps)

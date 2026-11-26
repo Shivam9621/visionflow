@@ -241,6 +241,34 @@ This document tracks technical decisions, architecture rationale, experiments, b
     - `ruff format --check .` fully passing.
     - `pytest -v` passing all 22 tests.
 
+---
+
+## Stretch Goal 1: Foot-Traffic Density Heatmap & Endpoint
+
+- **Date:** 2026-11-26
+- **Architecture & Implementation:**
+  - `visionflow.analytics.heatmap.HeatmapAnalytics`:
+    - 2D floating-point accumulation grid tracking pedestrian bottom-center ground coordinates over time.
+    - Temporal decay mechanism (`grid *= decay_factor`) allowing transient traffic to fade while persistent paths remain intensely highlighted.
+    - Dynamic Gaussian blur smoothing using an odd kernel (`cv2.GaussianBlur`) to model continuous spatial density.
+    - Dynamic normalization and OpenCV colormap rendering (`COLORMAP_JET`, `COLORMAP_INFERNO`, `COLORMAP_TURBO`, `COLORMAP_VIRIDIS`).
+    - Smart overlay blending: applies `cv2.addWeighted` selectively where heat exceeds zero, preventing cold background tinting.
+    - Standalone image generation: creates high-contrast black canvas heatmaps for export.
+  - `visionflow.config.HeatmapConfig`:
+    - Validated configuration parameters: `enabled`, `decay`, `kernel_size`, `sigma`, `alpha`, `colormap`.
+  - `visionflow.pipeline.AnalyticsPipeline`:
+    - Integrated `self.heatmap` into Stage 3 (Analytics) and Stage 4 (Visual Annotations).
+    - Exposes `get_heatmap_image()` returning the current standalone heatmap.
+  - `visionflow.cli`:
+    - Added `--heatmap` CLI flag to both `run` and `serve` commands for immediate one-flag activation.
+  - `visionflow.api`:
+    - Added `GET /heatmap` endpoint returning current cumulative density heatmap as a standard JPEG image (`image/jpeg`).
+    - Added direct navigation link on the root HTML web dashboard (`/`).
+- **Verification & Tests:**
+  - Added [`tests/test_heatmap.py`](file:///C:/dev/visionflow/tests/test_heatmap.py) covering initialization, point accumulation, temporal decay, colormap generation, standalone export, and frame overlay blending.
+  - Added test case in [`tests/test_api.py`](file:///C:/dev/visionflow/tests/test_api.py) verifying the `/heatmap` HTTP response headers and JPEG payload.
+  - All 26 tests passing across the test suite.
+
 
 
 

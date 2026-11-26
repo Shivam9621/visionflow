@@ -86,11 +86,34 @@ class ZoneConfig(BaseModel):
     )
 
 
+class HeatmapConfig(BaseModel):
+    """Configuration for spatial foot-traffic density heatmap."""
+
+    enabled: bool = Field(default=False, description="Whether heatmap accumulation is enabled")
+    decay: float = Field(
+        default=0.995, ge=0.0, le=1.0, description="Temporal decay multiplier applied per frame"
+    )
+    kernel_size: int = Field(
+        default=31, ge=3, description="Gaussian blur kernel size (must be odd)"
+    )
+    sigma: float = Field(default=15.0, gt=0.0, description="Gaussian blur standard deviation")
+    alpha: float = Field(
+        default=0.45,
+        ge=0.0,
+        le=1.0,
+        description="Heatmap overlay opacity when rendering onto frames",
+    )
+    colormap: str = Field(
+        default="jet", description="OpenCV colormap name ('jet', 'inferno', 'turbo', 'viridis')"
+    )
+
+
 class AnalyticsConfig(BaseModel):
     """Configuration for pipeline spatial and temporal analytics."""
 
     line_counter: LineCounterConfig = Field(default_factory=LineCounterConfig)
     zones: list[ZoneConfig] = Field(default_factory=list)
+    heatmap: HeatmapConfig = Field(default_factory=HeatmapConfig)
 
 
 class APIConfig(BaseModel):
