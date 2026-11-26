@@ -1,0 +1,38 @@
+# Version control
+.git/
+.gitignore
+
+# Python cache and bytecode
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Build artifacts
+build/
+dist/
+*.egg-info/
+
+# Local data & heavy videos (mounted at runtime)
+data/
+*.mp4
+*.avi
+*.mkv
+logs/
+runs/
+
+# Local IDE and environment
+.vscode/
+.idea/
+.env
+.env.*

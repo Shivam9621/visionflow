@@ -172,6 +172,42 @@ This document tracks technical decisions, architecture rationale, experiments, b
   - Dynamic INT8 quantization (`QUInt8`) compressed `yolo11n.onnx` from 10.24 MB down to 2.91 MB (-71.6% storage reduction).
   - However, CPU inference latency increased from 61.70 ms (FP32) to 81.56 ms (INT8) due to dynamic software activation quantization overhead. FP32 was retained as the default deployment runtime.
 
+---
+
+## Phase 6: Containerization (Docker)
+
+- **Date:** 2026-11-26
+- **Architecture & Multi-Stage Dockerfile Design:**
+  - Base Image: `python:3.11-slim-bookworm` providing a clean Debian-based environment.
+  - Multi-stage build structure:
+    - `builder` stage: Installs `build-essential` and builds all Python dependencies into an isolated virtual environment (`/opt/venv`).
+    - `runtime` stage: Minimal slim image copying only `/opt/venv` and necessary system shared libraries (`libgl1`, `libglib2.0-0`, `curl`).
+  - Security hardening:
+    - Runs under non-root dedicated service user `appuser` (UID 10001, GID 10001).
+    - Avoids root-level process execution.
+  - Healthcheck:
+    - Built-in container health probe: `curl -f http://localhost:8000/health || exit 1` (interval 20s, timeout 5s, start-period 15s).
+  - CI Integration: Added `docker-build` job to `.github/workflows/ci.yml` using GitHub Buildx action with GitHub Actions layer caching.
+- **Docker Usage Examples:**
+  - **Local Video Mount:**
+    ```bash
+    docker run -d \
+      --name visionflow \
+      -p 8000:8000 \
+      -v $(pwd)/data:/app/data \
+      visionflow:latest \
+      serve --source data/sample.mp4 --host 0.0.0.0 --port 8000
+    ```
+  - **Live RTSP Stream:**
+    ```bash
+    docker run -d \
+      --name visionflow \
+      -p 8000:8000 \
+      visionflow:latest \
+      serve --source rtsp://admin:pass@192.168.1.50:554/stream1 --host 0.0.0.0 --port 8000
+    ```
+
+
 
 
 
