@@ -1,0 +1,41 @@
+# VisionFlow Pipeline Configuration
+
+source:
+  path: "data/sample.mp4"
+  type: "file" # "file", "webcam", or "rtsp"
+  queue_size: 64
+  reconnect_interval_sec: 2.0
+
+detector:
+  backend: "yolo_torch" # "yolo_torch" or "yolo_onnx"
+  model_path: "yolo11n.pt"
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  target_classes:
+    - 0 # person
+  input_size: 640
+
+tracker:
+  track_thresh: 0.25
+  match_thresh: 0.8
+  track_buffer: 30
+
+analytics:
+  line_counter:
+    enabled: true
+    start_point: [100, 500]
+    end_point: [1800, 500]
+  zones:
+    - name: "entrance_zone"
+      polygon:
+        - [200, 200]
+        - [800, 200]
+        - [800, 800]
+        - [200, 800]
+      alert_cooldown_sec: 5.0
+      min_dwell_time_sec: 2.0
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  stream_fps: 25
