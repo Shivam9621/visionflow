@@ -53,3 +53,29 @@ This document tracks technical decisions, architecture rationale, experiments, b
   - Verified CLI execution on 60-frame sample video: processed 60 frames at ~14.3 FPS on CPU, saving `data/out.mp4` (115 KB).
   - Ruff linter (`ruff check .`) and formatter (`ruff format --check .`) fully passing.
 
+---
+
+## Phase 2: Multi-Object Tracking (ByteTrack)
+
+- **Date:** 2026-11-26
+- **Tracker Selection & Architectural Justification:**
+  - Evaluated tracker backend options: `supervision.ByteTrack` vs. `ultralytics.trackers.BYTETracker`.
+  - *Investigation finding:* In `supervision>=0.30` (installed `0.32.3`), `ByteTrack` has been removed from the core supervision namespace.
+  - *Decision:* Wrapped Ultralytics' `BYTETracker` engine directly in [`visionflow.track.tracker.ByteTrackTracker`](file:///C:/dev/visionflow/src/visionflow/track/tracker.py).
+  - *Key design advantage:* Rather than calling `model.track(..., persist=True)` directly on the YOLO model (which would lock tracking exclusively to PyTorch and prevent using ONNX Runtime in Phase 5), our `ByteTrackTracker` wraps the tracking algorithm around standard `supervision.Detections`. This completely decouples detection from tracking, ensuring that identical tracking behavior is achieved across both PyTorch and ONNX inference backends.
+- **Track Trails & Visualizations:**
+  - Integrated `supervision.TraceAnnotator` in `Visualizer` to draw trailing motion paths anchored at `Position.BOTTOM_CENTER` (ground contact point for pedestrians).
+  - Assigned unique palette colors per track ID using `ColorLookup.TRACK`.
+  - Displayed persistent track IDs on bounding box headers: `#{track_id} {class_name} {conf:.2f}`.
+- **Unit Testing & ID Persistence Verification:**
+  - Added [`tests/test_tracker.py`](file:///C:/dev/visionflow/tests/test_tracker.py) covering:
+    - `test_tracker_empty_detections`: Robustness against zero detections.
+    - `test_tracker_id_persistence_single_object`: Verifying that a moving object across 5 sequential frames retains the exact same ID.
+    - `test_tracker_distinct_objects_persist`: Verifying that two distinct targets maintain persistent, non-overlapping IDs without ID switches.
+    - `test_tracker_metadata_preservation`: Verifying that metadata like `class_name` survives the tracking pipeline.
+- **Visual Review & ID Switch Analysis:**
+  - Tested on synthetic moving objects across 60 frames.
+  - *Observations:* ByteTrack's two-stage association (first matching high-confidence boxes via IoU, then recovering low-confidence occluded boxes) reliably maintains track IDs through linear motion.
+  - *Potential failure mode noted for Phase 5 failure analysis:* Prolonged occlusions (> `track_buffer` = 30 frames) or rapid erratic direction reversals can result in a new ID assignment. Tuning `match_thresh` (0.8) and `track_buffer` (30 frames) in `configs/default.yaml` balances occlusion recovery against false association.
+
+

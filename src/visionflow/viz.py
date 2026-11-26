@@ -1,4 +1,4 @@
-"""Visual annotations and HUD telemetry rendering."""
+"""Visual annotations, track trail rendering, and HUD telemetry overlay."""
 
 from __future__ import annotations
 
@@ -8,15 +8,25 @@ import supervision as sv
 
 
 class Visualizer:
-    """Handles rendering bounding boxes, labels, and telemetry HUD on video frames."""
+    """Handles rendering bounding boxes, track IDs, motion trails, and telemetry HUD."""
 
     def __init__(
         self,
         box_thickness: int = 2,
         text_scale: float = 0.5,
         text_thickness: int = 1,
+        trace_length: int = 30,
+        enable_trails: bool = True,
     ) -> None:
-        """Initialize the annotators."""
+        """Initialize annotators.
+
+        Args:
+            box_thickness: Bounding box line thickness.
+            text_scale: Scale for label text.
+            text_thickness: Thickness of label text.
+            trace_length: Number of past positions retained for motion trails.
+            enable_trails: Whether to render object motion trails.
+        """
         self.box_annotator = sv.BoxAnnotator(
             thickness=box_thickness,
             color=sv.ColorPalette.DEFAULT,
@@ -26,6 +36,22 @@ class Visualizer:
             text_thickness=text_thickness,
             text_position=sv.Position.TOP_LEFT,
         )
+        self.enable_trails = enable_trails
+        self.trace_annotator = (
+            sv.TraceAnnotator(
+                trace_length=trace_length,
+                thickness=box_thickness,
+                position=sv.Position.BOTTOM_CENTER,
+                color_lookup=sv.ColorLookup.TRACK,
+            )
+            if enable_trails
+            else None
+        )
+
+    def reset_trails(self) -> None:
+        """Reset historical object trails."""
+        if self.trace_annotator is not None:
+            self.trace_annotator.reset()
 
     def annotate(
         self,
@@ -33,11 +59,11 @@ class Visualizer:
         detections: sv.Detections,
         labels: list[str] | None = None,
     ) -> np.ndarray:
-        """Annotate bounding boxes and labels onto a copy of the frame.
+        """Annotate motion trails, bounding boxes, and labels onto a frame.
 
         Args:
             frame: uint8 BGR image array.
-            detections: supervision.Detections object.
+            detections: supervision.Detections object (with optional tracker_id).
             labels: Optional custom label strings. If None, builds default labels.
 
         Returns:
@@ -48,7 +74,16 @@ class Visualizer:
         if len(detections) == 0:
             return annotated
 
-        # Generate default labels if not provided
+        # Render motion trails first if enabled and tracker IDs exist
+        if (
+            self.enable_trails
+            and self.trace_annotator is not None
+            and detections.tracker_id is not None
+            and len(detections.tracker_id) > 0
+        ):
+            annotated = self.trace_annotator.annotate(scene=annotated, detections=detections)
+
+        # Generate default labels with Track ID if available
         if labels is None:
             labels = []
             for idx in range(len(detections)):
@@ -58,7 +93,6 @@ class Visualizer:
                     else str(detections.class_id[idx] if detections.class_id is not None else "")
                 )
                 conf = detections.confidence[idx] if detections.confidence is not None else 0.0
-
                 track_id = detections.tracker_id[idx] if detections.tracker_id is not None else None
 
                 if track_id is not None:
@@ -107,7 +141,7 @@ class Visualizer:
         font = cv2.FONT_HERSHEY_SIMPLEX
         scale = 0.55
         thickness = 1
-        (text_w, text_h), baseline = cv2.getTextSize(text, font, scale, thickness)
+        (text_w, text_h), _ = cv2.getTextSize(text, font, scale, thickness)
 
         # Draw semi-transparent background rectangle
         overlay = frame.copy()

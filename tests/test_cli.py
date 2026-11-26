@@ -36,3 +36,22 @@ def test_cli_run_on_synthetic_video(synthetic_video_path: Path, tmp_path: Path) 
     assert exit_code == 0
     assert out_video.is_file()
     assert out_video.stat().st_size > 0
+
+
+def test_cli_run_with_no_trails(synthetic_video_path: Path, tmp_path: Path) -> None:
+    """Verify running CLI with --no-trails flag."""
+    out_video = tmp_path / "cli_no_trails.mp4"
+    exit_code = main(
+        [
+            "run",
+            "--source",
+            str(synthetic_video_path),
+            "--save",
+            str(out_video),
+            "--no-trails",
+            "--device",
+            "cpu",
+        ]
+    )
+    assert exit_code == 0
+    assert out_video.is_file()

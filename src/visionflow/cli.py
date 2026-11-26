@@ -14,6 +14,7 @@ from visionflow.config import PipelineConfig, load_config
 from visionflow.detect.yolo_torch import YOLOTorchDetector
 from visionflow.io.sink import VideoSink
 from visionflow.io.source import VideoSource
+from visionflow.track.tracker import ByteTrackTracker
 from visionflow.viz import Visualizer
 
 logging.basicConfig(
@@ -24,7 +25,7 @@ logger = logging.getLogger("visionflow.cli")
 
 
 def run_pipeline(args: argparse.Namespace) -> int:
-    """Execute the detection pipeline on the specified source."""
+    """Execute the detection and tracking pipeline on the specified source."""
     config_path = Path(args.config) if args.config else Path("configs/default.yaml")
     config: PipelineConfig = load_config(config_path)
 
@@ -47,7 +48,14 @@ def run_pipeline(args: argparse.Namespace) -> int:
 
     logger.info("Initializing YOLO detector (model: %s)", config.detector.model_path)
     detector = YOLOTorchDetector(config.detector)
-    visualizer = Visualizer()
+
+    logger.info(
+        "Initializing ByteTrack tracker (buffer: %d, match_thresh: %.2f)",
+        config.tracker.track_buffer,
+        config.tracker.match_thresh,
+    )
+    tracker = ByteTrackTracker(config.tracker)
+    visualizer = Visualizer(enable_trails=not args.no_trails)
 
     sink: VideoSink | None = None
     if args.save:
@@ -65,18 +73,21 @@ def run_pipeline(args: argparse.Namespace) -> int:
     alpha_fps = 0.9  # Exponential smoothing for FPS
     frame_count = 0
 
-    logger.info("Starting processing loop. Press 'q' or 'ESC' in the display window to exit.")
+    logger.info("Starting processing loop. Press 'q' or 'ESC' in display window to exit.")
 
     try:
         with source:
             for _frame_idx, frame in source:
                 t0 = time.perf_counter()
 
-                # Inference
+                # Stage 1: Detection
                 detections = detector.detect(frame)
 
-                # Annotation
-                annotated = visualizer.annotate(frame, detections)
+                # Stage 2: Tracking
+                tracked = tracker.update(detections)
+
+                # Stage 3: Annotation (boxes, IDs, trails)
+                annotated = visualizer.annotate(frame, tracked)
 
                 # Compute latency and FPS
                 latency_ms = (time.perf_counter() - t0) * 1000.0
@@ -95,7 +106,7 @@ def run_pipeline(args: argparse.Namespace) -> int:
                     annotated,
                     fps=fps,
                     latency_ms=latency_ms,
-                    active_tracks=len(detections),
+                    active_tracks=len(tracked),
                 )
 
                 if sink is not None:
@@ -110,11 +121,11 @@ def run_pipeline(args: argparse.Namespace) -> int:
 
                 if frame_count % 30 == 0:
                     logger.info(
-                        "Processed frame %d | FPS: %.1f | Latency: %.1fms | Detections: %d",
+                        "Processed frame %d | FPS: %.1f | Latency: %.1fms | Tracks: %d",
                         frame_count,
                         fps,
                         latency_ms,
-                        len(detections),
+                        len(tracked),
                     )
 
     except KeyboardInterrupt:
@@ -162,6 +173,11 @@ def main(argv: list[str] | None = None) -> int:
         "--show",
         action="store_true",
         help="Display the annotated stream in a local GUI window",
+    )
+    run_parser.add_argument(
+        "--no-trails",
+        action="store_true",
+        help="Disable motion trail drawing behind tracked objects",
     )
     run_parser.add_argument(
         "--device",
