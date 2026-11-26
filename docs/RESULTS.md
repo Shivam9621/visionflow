@@ -112,7 +112,28 @@ Rigorous engineering requires documenting edge cases, failure modes, and what fi
 - **Resolution:**
   - Designed an alert cooldown state machine in `SingleZoneTracker`. Once an intrusion alert is emitted for a track ID, subsequent alerts for that ID are blocked until `alert_cooldown_sec` (e.g. 5.0 seconds) has elapsed.
 
-### 4. Windows AppLocker Execution Restrictions
+### 4. Small or Distant Targets
+- **Symptom:** Small pedestrians located far from the camera (bounding boxes < 25x25 pixels) frequently drop below the default 0.25 confidence threshold or disappear when downsampled to 320px.
+- **Root Cause:** Standard YOLO feature pyramids aggregate spatial information; at 320x320 resolution, an 80-stride feature map reduces a 20-pixel object to less than a single cell.
+- **Resolution:**
+  - Configurable resolution scaling: Set `imgsz: 640` in `configs/default.yaml` for surveillance cameras with deep perspective scenes.
+  - ByteTrack low-confidence matching: Even when a distant object fluctuates between confidence 0.15 and 0.25, ByteTrack's secondary association stage continues associating the Kalman filter track state instead of terminating the track.
+
+### 5. Low-Light, Night, and Motion Blur
+- **Symptom:** In nighttime footage or low-light scenes with slow camera shutter speeds, rapid pedestrian or vehicle motion produces severe motion blur, degrading detection confidence.
+- **Root Cause:** Blurring softens high-frequency edge gradients, causing the convolutional backbone to produce lower feature activations.
+- **Resolution & Mitigations:**
+  - Kalman Filter State Prediction: ByteTrack's motion model predicts the target bounding box location during momentary 1–3 frame dropouts, maintaining unbroken track IDs across transient motion blur.
+  - For extreme low-light environments, recommended camera hardware adjustments include enabling IR illumination or setting a maximum shutter angle (1/100s minimum exposure) rather than purely software gain.
+
+### 6. Frame Ingestion Strategy Under High CPU Load
+- **Symptom:** When CPU is fully saturated (e.g. running 640px without frame skipping), live RTSP streams lag significantly behind real-time.
+- **Resolution:**
+  - Implemented dual queue policies in `VideoSource`:
+    - **Offline Files (`is_live=False`):** `queue.Queue(maxsize=32)` uses blocking backpressure. Every single video frame is processed deterministically with zero drops, critical for audit logs and accurate count verification.
+    - **Live Streams (`is_live=True`):** Drops the oldest frame when the bounded queue is full (`drop_stale=True`). The inference pipeline always receives the freshest available frame, maintaining hard real-time latency with sub-second responsiveness regardless of momentary CPU load spikes.
+
+### 7. Windows AppLocker Execution Restrictions
 - **Symptom:** Standard `pre-commit` hooks failed during `check-yaml` with `[WinError 4551] An Application Control policy has blocked this file`.
 - **Root Cause:** Windows Application Control (WDAC) restricts the execution of temporary executable wrappers automatically compiled into `~/.cache/pre-commit`.
 - **Resolution:**

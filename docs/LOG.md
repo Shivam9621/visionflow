@@ -207,6 +207,40 @@ This document tracks technical decisions, architecture rationale, experiments, b
       serve --source rtsp://admin:pass@192.168.1.50:554/stream1 --host 0.0.0.0 --port 8000
     ```
 
+---
+
+## Phase 7: Documentation and Polish
+
+- **Date:** 2026-11-26
+- **Architecture & Polish Deliverables:**
+  - `README.md`:
+    - Executive summary of the system and capabilities.
+    - Placeholder for demo GIF (`docs/assets/demo.gif`).
+    - Architecture diagram using Mermaid (`flowchart LR`).
+    - Local and Docker quickstart guides with complete command references.
+    - Full configuration reference table matching `configs/default.yaml` and Pydantic schemas.
+    - API reference table covering all REST endpoints (`/health`, `/metrics`, `/events`, `/config/zones`, `/stream`, `/`).
+    - Benchmark performance summary extracted directly from `docs/RESULTS.md`.
+    - Documented known limitations and failure analyses.
+    - Open source MIT license and Ultralytics AGPL-3.0 compliance notice.
+  - `docs/ARCHITECTURE.md`:
+    - Comprehensive architectural blueprint of the video analytics pipeline.
+    - Mermaid sequence and data flow diagrams.
+    - Threading & concurrency deep dive: `VideoSource` producer thread (dual queue policy: deterministic backpressure vs zero-latency drop), `PipelineService` worker thread, and FastAPI ASGI event loop.
+    - Component design, state machines, and abstractions (`BaseDetector`, `ByteTrackTracker`, `LineCounterAnalytics`, `ZoneAnalyticsManager`, `EventManager`).
+    - Design trade-offs documented (ByteTrack vs DeepSORT, decoupled tracker, ring buffer + JSONL vs SQL).
+    - Extensibility guide for adding new detectors, analytics, and notification dispatchers.
+  - `docs/RESULTS.md`:
+    - Expanded failure analysis section covering:
+      - Small or distant targets (< 25px) and resolution trade-offs.
+      - Low-light, night, and motion blur mitigations via Kalman state projection.
+      - Frame ingestion queue strategies under CPU load.
+      - ID switches during occlusion and line crossing boundary flutter.
+  - Quality checks:
+    - `ruff check .` passing with 0 warnings/errors.
+    - `ruff format --check .` fully passing.
+    - `pytest -v` passing all 22 tests.
+
 
 
 
