@@ -110,5 +110,42 @@ This document tracks technical decisions, architecture rationale, experiments, b
     - End-to-end `AnalyticsPipeline.process_frame()` execution and metrics generation.
   - All 17 unit tests passing.
 
+---
+
+## Phase 4: Serving & Streaming Web API (FastAPI)
+
+- **Date:** 2026-11-26
+- **Architecture & Service Implementation:**
+  - `visionflow.api.schemas`: Strongly-typed Pydantic v2 schemas:
+    - `HealthResponse`: reports service uptime, active source, background worker thread status, and processed frame count.
+    - `TimingsSchema` & `MetricsResponse`: detailed telemetry containing smoothed FPS, per-stage latency breakdown (`detect_ms`, `track_ms`, `analytics_ms`, `viz_ms`, `total_ms`), cumulative line counts (`in_count`, `out_count`, per-class stats), active track count, zone occupancies, and active dwell durations.
+    - `EventResponse`: schema representing discrete crossing and intrusion events.
+    - `ZoneUpdateRequest` & `ZoneUpdateResponse`: validated request/response schemas for dynamic zone updates.
+  - `visionflow.api.service.PipelineService`:
+    - Background worker thread executing `AnalyticsPipeline.process_frame()` on an infinite/looping source without blocking the FastAPI event loop.
+    - Thread-safe state synchronization via `threading.Lock`: keeps latest JPEG-compressed frame (`_latest_jpeg`), metrics, and frame count.
+    - `stream_mjpeg(target_fps)` async generator: yields `multipart/x-mixed-replace; boundary=frame` byte streams for real-time video playback in web browsers.
+    - `update_zones(new_zones)`: atomic hot-swapping of polygon zones at runtime.
+  - `visionflow.api.app.create_app`:
+    - FastAPI app with modern `asynccontextmanager` lifespan managing background worker startup and graceful shutdown.
+    - Endpoints implemented:
+      - `GET /health`: service health and uptime check.
+      - `GET /metrics`: live JSON telemetry and analytics counters.
+      - `GET /events?limit=N`: recent analytics events queryable with pagination limit.
+      - `POST /config/zones`: dynamic runtime polygon zone configuration.
+      - `GET /stream`: live MJPEG annotated video feed.
+      - `GET /`: embedded web console displaying live video feed and metrics dashboard.
+  - `visionflow.cli`: added `serve` subcommand to start Uvicorn web server directly.
+- **Verification & Tests:**
+  - Added [`tests/test_api.py`](file:///C:/dev/visionflow/tests/test_api.py) using `TestClient`:
+    - Validates `/health` status and uptime.
+    - Validates `/metrics` JSON schema and timings.
+    - Validates `/events` history querying.
+    - Validates runtime zone updates via `POST /config/zones` (and 422 error on malformed schemas).
+    - Validates multipart MJPEG stream headers and frame chunks on `GET /stream`.
+    - Validates root HTML dashboard `/`.
+  - All 21 tests pass across the entire suite.
+
+
 
 

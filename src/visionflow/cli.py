@@ -110,6 +110,28 @@ def run_pipeline(args: argparse.Namespace) -> int:
     return 0
 
 
+def run_server(args: argparse.Namespace) -> int:
+    """Start the FastAPI web streaming service with Uvicorn."""
+    import uvicorn
+
+    config_path = Path(args.config) if args.config else Path("configs/default.yaml")
+    config = load_config(config_path)
+
+    if args.host:
+        config.api.host = args.host
+    if args.port:
+        config.api.port = args.port
+    if args.source:
+        config.source.path = args.source
+
+    logger.info("Starting VisionFlow API server on %s:%d", config.api.host, config.api.port)
+    from visionflow.api.app import create_app
+
+    server_app = create_app(config=config)
+    uvicorn.run(server_app, host=config.api.host, port=config.api.port)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     """Main CLI entrypoint."""
     parser = argparse.ArgumentParser(
@@ -117,6 +139,33 @@ def main(argv: list[str] | None = None) -> int:
         description="VisionFlow: Real-time video analytics pipeline",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+
+    # `serve` command
+    serve_parser = subparsers.add_parser("serve", help="Start the FastAPI streaming web server")
+    serve_parser.add_argument(
+        "--config",
+        type=str,
+        default="configs/default.yaml",
+        help="Path to pipeline configuration YAML",
+    )
+    serve_parser.add_argument(
+        "--source",
+        type=str,
+        default=None,
+        help="Input video source override",
+    )
+    serve_parser.add_argument(
+        "--host",
+        type=str,
+        default=None,
+        help="Host address override (default from config: 0.0.0.0)",
+    )
+    serve_parser.add_argument(
+        "--port",
+        type=int,
+        default=None,
+        help="Port number override (default from config: 8000)",
+    )
 
     # `run` command
     run_parser = subparsers.add_parser("run", help="Run the video analytics pipeline")
@@ -171,6 +220,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run":
         return run_pipeline(args)
+    elif args.command == "serve":
+        return run_server(args)
 
     return 0
 
