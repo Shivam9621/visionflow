@@ -1,0 +1,2 @@
+video,gt_in,pred_in,abs_err_in,pct_err_in,gt_out,pred_out,abs_err_out,pct_err_out,total_accuracy_pct
+ground_truth_sample.mp4,3,3,0,0.0,2,2,0,0.0,100.0

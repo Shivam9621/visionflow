@@ -68,6 +68,10 @@ class AnalyticsPipeline:
         # Initialize detector
         if config.detector.backend == "yolo_torch":
             self.detector: BaseDetector = YOLOTorchDetector(config.detector)
+        elif config.detector.backend == "yolo_onnx":
+            from visionflow.detect.yolo_onnx import YOLOONNXDetector
+
+            self.detector = YOLOONNXDetector(config.detector)
         else:
             raise ValueError(f"Unsupported detector backend: {config.detector.backend}")
 

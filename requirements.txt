@@ -9,6 +9,7 @@ opencv-python>=4.10.0.84
 
 # --- Model Optimization & Inference Engine ---
 onnx>=1.16.0
+onnxslim>=0.1.82
 onnxruntime>=1.19.0
 
 # --- Web Service & Configuration ---

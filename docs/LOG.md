@@ -146,6 +146,33 @@ This document tracks technical decisions, architecture rationale, experiments, b
     - Validates root HTML dashboard `/`.
   - All 21 tests pass across the entire suite.
 
+---
+
+## Phase 5: Optimization & Benchmarking
+
+- **Date:** 2026-11-26
+- **Architecture & Components Implemented:**
+  - `scripts/export_onnx.py`: CLI script exporting PyTorch YOLO models to ONNX using `ultralytics` export with `onnxslim` graph simplification. Successfully exported `yolo11n.pt` (5.4 MB) -> `yolo11n.onnx` (10.24 MB).
+  - `visionflow.detect.yolo_onnx.YOLOONNXDetector`:
+    - Full ONNX Runtime inference engine supporting `CPUExecutionProvider` and `CUDAExecutionProvider`.
+    - Integrated aspect-ratio preserving letterbox preprocessing (`_letterbox`), float32 normalization, and transposition to NCHW.
+    - Decoded raw `(1, 84, 8400)` multi-scale output, mapped class scores, and performed Non-Maximum Suppression via `cv2.dnn.NMSBoxes`.
+    - Integrated cleanly into `AnalyticsPipeline` via `config.detector.backend = "yolo_onnx"`.
+  - `benchmarks/bench_fps.py`:
+    - Benchmarking suite profiling per-stage latencies (`decode`, `detect`, `track`, `analytics`, `viz`) across 12 configurations (2 backends x 3 resolutions x 2 skip rates).
+    - Automatically collects host hardware specifications (CPU, RAM, GPU, OS).
+    - Generates both CSV (`benchmarks/fps_results.csv`) and markdown tables.
+  - `benchmarks/bench_counting_accuracy.py`:
+    - Ground-truth evaluation tool comparing line counter predictions against manual annotations in `data/ground_truth.csv`.
+    - Automatically generates ground-truth test clips (`data/ground_truth_sample.mp4`) if none exist.
+    - Achieved **100.0% accuracy** on the evaluation clip (3 IN, 2 OUT, 0 errors).
+  - `docs/RESULTS.md`:
+    - Comprehensive benchmark report detailing hardware specifications, latency breakdowns, reproduction commands, and honest failure analysis.
+- **Quantization Experiment Findings:**
+  - Dynamic INT8 quantization (`QUInt8`) compressed `yolo11n.onnx` from 10.24 MB down to 2.91 MB (-71.6% storage reduction).
+  - However, CPU inference latency increased from 61.70 ms (FP32) to 81.56 ms (INT8) due to dynamic software activation quantization overhead. FP32 was retained as the default deployment runtime.
+
+
 
 
 

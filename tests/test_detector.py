@@ -38,3 +38,25 @@ def test_yolo_torch_detector_detect_blank_frame() -> None:
 
     assert isinstance(detections, sv.Detections)
     assert len(detections) == 0
+
+
+def test_yolo_onnx_detector_init_and_blank_frame() -> None:
+    """Verify YOLOONNXDetector initializes, runs inference, and handles blank frames."""
+    from visionflow.detect.yolo_onnx import YOLOONNXDetector
+
+    config = DetectorConfig(
+        backend="yolo_onnx",
+        model_path="yolo11n.onnx",
+        confidence_threshold=0.35,
+        iou_threshold=0.45,
+        target_classes=[0],
+        device="cpu",
+    )
+    detector = YOLOONNXDetector(config)
+    assert 0 in detector.class_names
+    assert detector.class_names[0] == "person"
+
+    blank_frame = np.zeros((480, 640, 3), dtype=np.uint8)
+    dets = detector.detect(blank_frame)
+    assert isinstance(dets, sv.Detections)
+    assert len(dets) == 0
