@@ -18,8 +18,9 @@ This document tracks technical decisions, architecture rationale, experiments, b
     1. Maximizes strict reproducibility between local development, GitHub Actions CI (Ubuntu CPU runner), and multi-stage Docker builds.
     2. Avoids relying on external wheel repositories or non-standard `--index-url` flags in `requirements.txt`.
     3. Lightweight YOLO11n models run at low latency on modern CPUs, establishing an honest, direct baseline against ONNX Runtime CPU before testing hardware-specific acceleration.
-- **Tooling:**
+- **Tooling & Environment Observations:**
   - Ruff configured for linting and code formatting (`line-length = 100`, `target-version = "py311"`).
   - Pre-commit configured with standard hygiene hooks + ruff.
+  - Windows Application Control (`WinError 4551`) observation: When pre-commit isolates environments into `~/.cache/pre-commit`, ephemeral `.exe` wrappers created for secondary python hooks (`check-yaml`, `check-merge-conflict`) trigger Windows AppLocker / WDAC file execution policies. Meanwhile, tools run directly through `.venv\Scripts` (`ruff`, `pytest`) execute without policy friction.
   - Pytest configured with `pythonpath = ["src"]`.
   - GitHub Actions CI workflow added for automated lint and unit test checks on push / PR.
