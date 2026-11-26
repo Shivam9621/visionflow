@@ -78,4 +78,37 @@ This document tracks technical decisions, architecture rationale, experiments, b
   - *Observations:* ByteTrack's two-stage association (first matching high-confidence boxes via IoU, then recovering low-confidence occluded boxes) reliably maintains track IDs through linear motion.
   - *Potential failure mode noted for Phase 5 failure analysis:* Prolonged occlusions (> `track_buffer` = 30 frames) or rapid erratic direction reversals can result in a new ID assignment. Tuning `match_thresh` (0.8) and `track_buffer` (30 frames) in `configs/default.yaml` balances occlusion recovery against false association.
 
+---
+
+## Phase 3: Spatial and Temporal Analytics (Line Counter, Zones, Dwell Time)
+
+- **Date:** 2026-11-26
+- **Architecture & Modules Implemented:**
+  - `visionflow.analytics.events`:
+    - Structured, typed `AnalyticsEvent` dataclass recording `type`, `track_id`, `frame_idx`, `timestamp`, `class_name`, `zone`, `dwell_time_sec`, and extensible `extra` metadata.
+    - `EventManager`: Ring-buffer for live in-memory querying (`get_recent(limit=N)`) with automatic persistence to disk as newline-delimited JSON (`logs/events.jsonl`).
+  - `visionflow.analytics.line_counter.LineCounterAnalytics`:
+    - Directional line crossing counter wrapping `supervision.LineZone`.
+    - Key technical insight: Anchor selection (`triggering_anchors=(sv.Position.BOTTOM_CENTER,)`) isolates the ground contact / foot position of pedestrian boxes, preventing boundary flutter that occurs when multi-anchors straddle the line.
+    - Tracks aggregate `in` and `out` counts as well as per-class breakdowns (`class_counts[class_name]["in"/"out"]`).
+    - Emits `line_crossed_in` and `line_crossed_out` events upon verified crossing.
+  - `visionflow.analytics.zones.SingleZoneTracker` & `ZoneAnalyticsManager`:
+    - Polygon membership tracking using `supervision.PolygonZone` anchored at `Position.BOTTOM_CENTER`.
+    - State machine tracking active dwell time (`timestamp - enter_time`).
+    - **Alert Cooldown Logic:** When dwell time exceeds `min_dwell_time_sec`, an intrusion alert (`zone_intrusion`) fires. Subsequent alerts for the same track ID are rate-limited by `alert_cooldown_sec` to prevent log saturation.
+    - Emits `zone_enter`, `zone_intrusion`, and `zone_exit` (with total dwell time) events.
+  - `visionflow.pipeline.AnalyticsPipeline`:
+    - Unified pipeline orchestrator coordinating detection -> tracking -> line crossing -> zone intrusion -> visualizer annotations.
+    - Profiling instrumentation measuring per-stage latencies: `detect_ms`, `track_ms`, `analytics_ms`, `viz_ms`, and `total_ms`.
+  - `scripts/pick_coordinates.py`:
+    - Interactive OpenCV mouse callback tool. Allows users to click on video frames to draw lines (2 clicks) or arbitrary polygon vertices, automatically printing ready-to-use YAML snippets for `configs/default.yaml`.
+- **Verification & Unit Tests:**
+  - Added [`tests/test_analytics.py`](file:///C:/dev/visionflow/tests/test_analytics.py) covering:
+    - Event JSON serialization and JSONL file output verification.
+    - Synthetic directional line crossing (in/out) with exact coordinate transitions.
+    - Polygon zone lifecycle: enter -> dwell threshold trigger -> cooldown suppression -> repeat trigger -> exit with total dwell time.
+    - End-to-end `AnalyticsPipeline.process_frame()` execution and metrics generation.
+  - All 17 unit tests passing.
+
+
 

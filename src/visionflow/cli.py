@@ -5,17 +5,14 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-import time
 from pathlib import Path
 
 import cv2
 
 from visionflow.config import PipelineConfig, load_config
-from visionflow.detect.yolo_torch import YOLOTorchDetector
 from visionflow.io.sink import VideoSink
 from visionflow.io.source import VideoSource
-from visionflow.track.tracker import ByteTrackTracker
-from visionflow.viz import Visualizer
+from visionflow.pipeline import AnalyticsPipeline
 
 logging.basicConfig(
     level=logging.INFO,
@@ -25,7 +22,7 @@ logger = logging.getLogger("visionflow.cli")
 
 
 def run_pipeline(args: argparse.Namespace) -> int:
-    """Execute the detection and tracking pipeline on the specified source."""
+    """Execute the analytics pipeline on the specified source."""
     config_path = Path(args.config) if args.config else Path("configs/default.yaml")
     config: PipelineConfig = load_config(config_path)
 
@@ -46,16 +43,13 @@ def run_pipeline(args: argparse.Namespace) -> int:
         max_reconnect_attempts=config.source.max_reconnect_attempts,
     )
 
-    logger.info("Initializing YOLO detector (model: %s)", config.detector.model_path)
-    detector = YOLOTorchDetector(config.detector)
-
-    logger.info(
-        "Initializing ByteTrack tracker (buffer: %d, match_thresh: %.2f)",
-        config.tracker.track_buffer,
-        config.tracker.match_thresh,
+    logger.info("Initializing AnalyticsPipeline...")
+    event_log = args.event_log if args.event_log else "logs/events.jsonl"
+    pipeline = AnalyticsPipeline(
+        config=config,
+        event_log_path=event_log,
+        enable_trails=not args.no_trails,
     )
-    tracker = ByteTrackTracker(config.tracker)
-    visualizer = Visualizer(enable_trails=not args.no_trails)
 
     sink: VideoSink | None = None
     if args.save:
@@ -68,46 +62,17 @@ def run_pipeline(args: argparse.Namespace) -> int:
             height=source.height if source.height > 0 else 480,
         )
 
-    prev_time = time.perf_counter()
-    fps = 0.0
-    alpha_fps = 0.9  # Exponential smoothing for FPS
-    frame_count = 0
-
     logger.info("Starting processing loop. Press 'q' or 'ESC' in display window to exit.")
+    frame_count = 0
 
     try:
         with source:
-            for _frame_idx, frame in source:
-                t0 = time.perf_counter()
-
-                # Stage 1: Detection
-                detections = detector.detect(frame)
-
-                # Stage 2: Tracking
-                tracked = tracker.update(detections)
-
-                # Stage 3: Annotation (boxes, IDs, trails)
-                annotated = visualizer.annotate(frame, tracked)
-
-                # Compute latency and FPS
-                latency_ms = (time.perf_counter() - t0) * 1000.0
-                curr_time = time.perf_counter()
-                instant_fps = 1.0 / max(curr_time - prev_time, 1e-6)
-                fps = (
-                    instant_fps
-                    if frame_count == 0
-                    else alpha_fps * fps + (1 - alpha_fps) * instant_fps
+            for frame_idx, frame in source:
+                annotated, metrics, _events = pipeline.process_frame(
+                    frame=frame,
+                    frame_idx=frame_idx,
                 )
-                prev_time = curr_time
                 frame_count += 1
-
-                # Draw telemetry HUD
-                annotated = visualizer.draw_hud(
-                    annotated,
-                    fps=fps,
-                    latency_ms=latency_ms,
-                    active_tracks=len(tracked),
-                )
 
                 if sink is not None:
                     sink.write(annotated)
@@ -121,11 +86,15 @@ def run_pipeline(args: argparse.Namespace) -> int:
 
                 if frame_count % 30 == 0:
                     logger.info(
-                        "Processed frame %d | FPS: %.1f | Latency: %.1fms | Tracks: %d",
+                        "Frame %d | FPS: %.1f | Latency: %.1fms (det: %.1f, trk: %.1f) | IN: %d, OUT: %d | Tracks: %d",
                         frame_count,
-                        fps,
-                        latency_ms,
-                        len(tracked),
+                        metrics.fps,
+                        metrics.timings.total_ms,
+                        metrics.timings.detect_ms,
+                        metrics.timings.track_ms,
+                        metrics.in_count,
+                        metrics.out_count,
+                        metrics.active_tracks,
                     )
 
     except KeyboardInterrupt:
@@ -168,6 +137,12 @@ def main(argv: list[str] | None = None) -> int:
         type=str,
         default=None,
         help="Output path to save the annotated video (e.g. out.mp4)",
+    )
+    run_parser.add_argument(
+        "--event-log",
+        type=str,
+        default="logs/events.jsonl",
+        help="Path to write JSONL analytics events",
     )
     run_parser.add_argument(
         "--show",
