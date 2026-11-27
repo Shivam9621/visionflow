@@ -122,18 +122,24 @@ Open your browser at `http://localhost:8000` to view the live dashboard and MJPE
 
 ---
 
-### 2. Docker Setup
+### 2. Docker & Compose Setup
 
-VisionFlow provides a production-grade multi-stage `Dockerfile` with non-root security privileges and healthcheck monitoring.
+VisionFlow provides a production-grade multi-stage `Dockerfile` with non-root security privileges and healthcheck monitoring, plus a `docker-compose.yml` for 1-click deployment.
 
-#### Build the Docker Image
+#### Quickstart with Docker Compose (Recommended)
 ```bash
-docker build -t visionflow:latest .
+docker compose up -d --build
 ```
+Open `http://localhost:8000` to access the live web console.
 
-#### Run with Local Video File Mount
-Mount your local video directory into the container's `/app/data` volume:
+For comprehensive edge device guides (NVIDIA Jetson, Raspberry Pi, Cloud VMs, and Linux systemd services), see [docs/DEPLOYMENT.md](file:///C:/dev/visionflow/docs/DEPLOYMENT.md).
+
+#### Standalone Docker Build & Run
 ```bash
+# Build the image
+docker build -t visionflow:latest .
+
+# Run with local video file mount
 docker run -d \
   --name visionflow \
   -p 8000:8000 \

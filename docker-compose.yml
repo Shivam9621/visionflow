@@ -1,0 +1,23 @@
+services:
+  visionflow:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: visionflow:latest
+    container_name: visionflow_service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data:ro
+      - ./logs:/app/logs:rw
+      - ./configs:/app/configs:ro
+    environment:
+      - PYTHONUNBUFFERED=1
+    command: ["serve", "--config", "configs/default.yaml", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
