@@ -9,6 +9,9 @@ import time
 from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING
 
+import cv2
+import numpy as np
+
 from visionflow.analytics.zones import ZoneAnalyticsManager
 from visionflow.api.schemas import HealthResponse, MetricsResponse, TimingsSchema
 from visionflow.config import PipelineConfig, ZoneConfig
@@ -225,12 +228,25 @@ class PipelineService:
             with self._lock:
                 frame_bytes = self._latest_jpeg
 
-            if frame_bytes is not None:
-                header = (
-                    b"--frame\r\n"
-                    b"Content-Type: image/jpeg\r\n"
-                    b"Content-Length: " + str(len(frame_bytes)).encode() + b"\r\n\r\n"
+            if frame_bytes is None:
+                # Yield placeholder frame while inference engine initializes
+                placeholder = np.zeros((480, 640, 3), dtype=np.uint8)
+                cv2.putText(
+                    placeholder,
+                    "VisionFlow Initializing Stream...",
+                    (120, 240),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.7,
+                    (200, 200, 200),
+                    2,
                 )
-                yield header + frame_bytes + b"\r\n"
+                frame_bytes = encode_jpeg(placeholder, quality=60)
+
+            header = (
+                b"--frame\r\n"
+                b"Content-Type: image/jpeg\r\n"
+                b"Content-Length: " + str(len(frame_bytes)).encode() + b"\r\n\r\n"
+            )
+            yield header + frame_bytes + b"\r\n"
 
             await asyncio.sleep(interval)

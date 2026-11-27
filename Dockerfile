@@ -46,6 +46,7 @@ RUN groupadd -g 10001 appgroup && \
 COPY pyproject.toml .
 COPY src/ src/
 COPY configs/ configs/
+COPY data/ data/
 
 # Install visionflow package in editable mode without reinstalling dependencies
 RUN pip install --no-cache-dir --no-deps -e .

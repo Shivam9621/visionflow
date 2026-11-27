@@ -24,10 +24,9 @@ dist/
 *.egg-info/
 
 # Local data & heavy videos (mounted at runtime)
-data/
-*.mp4
 *.avi
 *.mkv
+data/*_out.mp4
 logs/
 runs/
 

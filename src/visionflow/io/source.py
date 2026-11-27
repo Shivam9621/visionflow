@@ -8,6 +8,7 @@ import queue
 import threading
 import time
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Literal
 
 import cv2
@@ -70,6 +71,15 @@ class VideoSource:
 
     def _probe_metadata(self) -> None:
         """Probe stream to obtain resolution and FPS."""
+        if self.source_type == "file" and isinstance(self.source, (str, Path)):
+            src_path = Path(self.source)
+            if not src_path.exists():
+                logger.warning(
+                    "Video file %s not found. Auto-generating fallback synthetic video.",
+                    src_path,
+                )
+                self._generate_fallback_video(src_path)
+
         cap = cv2.VideoCapture(self.source)
         if not cap.isOpened():
             logger.warning("Could not open video source during probe: %s", self.source)
@@ -89,6 +99,41 @@ class VideoSource:
             int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) if self.source_type == "file" else 0
         )
         cap.release()
+
+    @staticmethod
+    def _generate_fallback_video(
+        output_path: Path,
+        num_frames: int = 90,
+        width: int = 640,
+        height: int = 480,
+        fps: float = 20.0,
+    ) -> None:
+        """Generate a lightweight fallback video loop for cloud deployments."""
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        fourcc = cv2.VideoWriter_fourcc(*"mp4v")
+        writer = cv2.VideoWriter(str(output_path), fourcc, fps, (width, height))
+        for i in range(num_frames):
+            frame = np.full((height, width, 3), 40, dtype=np.uint8)
+            x_offset = int((i / num_frames) * (width - 100)) + 20
+            y_offset = int(height // 2 - 50)
+            cv2.rectangle(
+                frame,
+                (x_offset, y_offset),
+                (x_offset + 60, y_offset + 100),
+                (0, 220, 100),
+                -1,
+            )
+            cv2.putText(
+                frame,
+                f"VisionFlow Demo Frame {i:03d}",
+                (20, 40),
+                cv2.FONT_HERSHEY_SIMPLEX,
+                0.6,
+                (255, 255, 255),
+                1,
+            )
+            writer.write(frame)
+        writer.release()
 
     @property
     def width(self) -> int:
