@@ -1,7 +1,7 @@
 # VisionFlow Pipeline Configuration
 
 source:
-  path: "data/sample.mp4"
+  path: "data/analytics_test.mp4"
   type: "file" # "file", "webcam", or "rtsp"
   queue_size: 64
   reconnect_interval_sec: 2.0
