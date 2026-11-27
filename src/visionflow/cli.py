@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -121,8 +123,15 @@ def run_server(args: argparse.Namespace) -> int:
 
     if args.host:
         config.api.host = args.host
+    elif "HOST" in os.environ:
+        config.api.host = os.environ["HOST"]
+
     if args.port:
         config.api.port = args.port
+    elif "PORT" in os.environ:
+        with contextlib.suppress(ValueError):
+            config.api.port = int(os.environ["PORT"])
+
     if args.source:
         config.source.path = args.source
     if getattr(args, "heatmap", False):

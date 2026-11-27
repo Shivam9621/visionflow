@@ -131,3 +131,15 @@ For edge appliances where Docker overhead is not desired, configure a systemd da
 - **AWS EC2:** Launch a `t3.medium` (CPU) or `g4dn.xlarge` (NVIDIA T4 GPU).
 - **Security Groups:** Open inbound port `8000` (or place behind an Nginx reverse proxy with SSL termination on port `443`).
 - **Health Check Endpoint:** Configure AWS Target Group or Cloud Load Balancer to probe `GET /health` with `200 OK` expectation.
+
+---
+
+## 6. Render.com 1-Click Deployment (Blueprint)
+
+VisionFlow includes a native [`render.yaml`](../render.yaml) blueprint for automated cloud deployment:
+
+1. Sign in to **[dashboard.render.com](https://dashboard.render.com)** with your GitHub account.
+2. Click **New +** &rarr; **Blueprint**.
+3. Select your repository: **`Shivam9621/visionflow`**.
+4. Render will parse `render.yaml`, build the multi-stage Docker container, and deploy the service with a public HTTPS URL (e.g., `https://visionflow.onrender.com`).
+5. Open your live stream at `https://visionflow.onrender.com/` and stream at `/stream`.
