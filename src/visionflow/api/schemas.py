@@ -41,6 +41,9 @@ class MetricsResponse(BaseModel):
     class_counts: dict[str, dict[str, int]] = Field(
         default_factory=dict, description="In/out count breakdown per object class"
     )
+    line_counts: dict[str, dict[str, int]] = Field(
+        default_factory=dict, description="In/out count breakdown per named line"
+    )
     zone_occupancy: dict[str, int] = Field(
         default_factory=dict, description="Current object occupancy count per zone"
     )

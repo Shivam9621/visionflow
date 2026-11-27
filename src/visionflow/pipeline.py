@@ -45,6 +45,7 @@ class PipelineMetrics:
     in_count: int = 0
     out_count: int = 0
     class_counts: dict[str, dict[str, int]] = field(default_factory=dict)
+    line_counts: dict[str, dict[str, int]] = field(default_factory=dict)
     zone_occupancy: dict[str, int] = field(default_factory=dict)
     zone_dwell_times: dict[str, dict[int, float]] = field(default_factory=dict)
 
@@ -81,7 +82,10 @@ class AnalyticsPipeline:
         self.tracker = ByteTrackTracker(config.tracker)
 
         # Initialize analytics
-        self.line_counter = LineCounterAnalytics(config.analytics.line_counter)
+        lines_cfg = (
+            config.analytics.lines if config.analytics.lines else [config.analytics.line_counter]
+        )
+        self.line_counter = LineCounterAnalytics(lines_cfg)
         self.zone_manager = ZoneAnalyticsManager(config.analytics.zones)
         self.heatmap = HeatmapAnalytics(config.analytics.heatmap)
         self.event_manager = EventManager(log_path=event_log_path)
@@ -174,7 +178,15 @@ class AnalyticsPipeline:
         timings.viz_ms = (time.perf_counter() - t0) * 1000.0
 
         # Draw Telemetry HUD
-        hud_counts = {"in": self.line_counter.in_count, "out": self.line_counter.out_count}
+        hud_counts = {}
+        if len(self.line_counter.lines) == 1 and "main_line" in self.line_counter.lines:
+            hud_counts["in"] = self.line_counter.in_count
+            hud_counts["out"] = self.line_counter.out_count
+        else:
+            for l_name, l_stat in self.line_counter.line_counts.items():
+                hud_counts[f"{l_name}_in"] = l_stat["in"]
+                hud_counts[f"{l_name}_out"] = l_stat["out"]
+
         for z_name, occ in self.zone_manager.get_occupancy().items():
             hud_counts[z_name] = occ
 
@@ -194,6 +206,7 @@ class AnalyticsPipeline:
             in_count=self.line_counter.in_count,
             out_count=self.line_counter.out_count,
             class_counts=dict(self.line_counter.class_counts),
+            line_counts=dict(self.line_counter.line_counts),
             zone_occupancy=self.zone_manager.get_occupancy(),
             zone_dwell_times=self.zone_manager.get_dwell_times(timestamp),
         )

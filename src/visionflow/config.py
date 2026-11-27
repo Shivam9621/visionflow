@@ -62,12 +62,16 @@ class TrackerConfig(BaseModel):
 class LineCounterConfig(BaseModel):
     """Configuration for bidirectional line crossing analytics."""
 
+    name: str = Field(default="main_line", description="Unique line identifier")
     enabled: bool = Field(default=True, description="Whether line counter analytics is enabled")
     start_point: tuple[int, int] = Field(
         default=(100, 500), description="Starting (x, y) coordinates of the line"
     )
     end_point: tuple[int, int] = Field(
         default=(1800, 500), description="Ending (x, y) coordinates of the line"
+    )
+    target_classes: list[int] | None = Field(
+        default=None, description="Optional class IDs to filter specifically for this line"
     )
 
 
@@ -137,6 +141,7 @@ class AnalyticsConfig(BaseModel):
     """Configuration for pipeline spatial and temporal analytics."""
 
     line_counter: LineCounterConfig = Field(default_factory=LineCounterConfig)
+    lines: list[LineCounterConfig] = Field(default_factory=list)
     zones: list[ZoneConfig] = Field(default_factory=list)
     heatmap: HeatmapConfig = Field(default_factory=HeatmapConfig)
     webhook: WebhookConfig = Field(default_factory=WebhookConfig)

@@ -300,6 +300,35 @@ This document tracks technical decisions, architecture rationale, experiments, b
     - Event manager pub/sub integration.
   - All 33 tests passing across the test suite.
 
+---
+
+## Stretch Goal 3: Multi-Line & Vehicle Traffic Analytics
+
+- **Date:** 2026-11-27
+- **Architecture & Implementation:**
+  - `visionflow.analytics.line_counter`:
+    - Refactored `LineCounterAnalytics` into a multi-line manager (`LineCounterManager`) composed of `SingleLineCounter` instances.
+    - Added line-specific class filtering: each line can filter detections via `target_classes` (e.g. only triggering on `[2, 3, 5, 7]` for vehicle lanes, while pedestrian paths trigger on `[0]`).
+    - Aggregated in/out metrics: provides overall total `in_count`/`out_count`, individual per-line counts (`line_counts`), and per-class breakdowns (`class_counts`).
+    - 100% backwards-compatible: seamlessly supports single `LineCounterConfig` or `list[LineCounterConfig]`.
+  - `visionflow.config.AnalyticsConfig`:
+    - Added `lines: list[LineCounterConfig]` supporting arbitrary named lines alongside legacy `line_counter`.
+  - `configs/traffic.yaml`:
+    - Dedicated traffic surveillance configuration:
+      - COCO vehicle classes: car (2), motorcycle (3), bus (5), truck (7).
+      - Multi-line tracking: `inbound_lane` and `outbound_lane`.
+      - Intersection box dwell zone and inferno foot-traffic/vehicle heatmap.
+  - Telemetry & API:
+    - Extended `PipelineMetrics` and `MetricsResponse` with `line_counts: dict[str, dict[str, int]]`.
+    - Updated HUD visualizer to dynamically display per-lane counts when multiple lines are configured.
+- **Verification & Tests:**
+  - Added [`tests/test_traffic.py`](file:///C:/dev/visionflow/tests/test_traffic.py) with 3 test cases:
+    - Validating configuration loading from `configs/traffic.yaml`.
+    - Single line class filtering (confirming pedestrians do not trigger vehicle lines).
+    - Multi-line metric aggregation across distinct lanes.
+  - All 36 tests passing across the test suite.
+
+
 
 
 

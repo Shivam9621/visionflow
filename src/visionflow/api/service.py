@@ -163,6 +163,7 @@ class PipelineService:
                 in_count=self.pipeline.line_counter.in_count,
                 out_count=self.pipeline.line_counter.out_count,
                 class_counts=dict(self.pipeline.line_counter.class_counts),
+                line_counts=dict(self.pipeline.line_counter.line_counts),
                 zone_occupancy=self.pipeline.zone_manager.get_occupancy(),
                 zone_dwell_times={},
             )
@@ -181,6 +182,7 @@ class PipelineService:
             in_count=m.in_count,
             out_count=m.out_count,
             class_counts=m.class_counts,
+            line_counts=m.line_counts,
             zone_occupancy=m.zone_occupancy,
             zone_dwell_times=m.zone_dwell_times,
         )

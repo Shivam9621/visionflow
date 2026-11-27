@@ -1,0 +1,68 @@
+# VisionFlow Vehicle Traffic Analytics Configuration
+
+source:
+  path: "data/traffic_sample.mp4"
+  type: "file"
+  queue_size: 64
+  reconnect_interval_sec: 2.0
+
+detector:
+  backend: "yolo_torch"
+  model_path: "yolo11n.pt"
+  confidence_threshold: 0.35
+  iou_threshold: 0.45
+  target_classes:
+    - 2  # car
+    - 3  # motorcycle
+    - 5  # bus
+    - 7  # truck
+  input_size: 640
+  device: "cpu"
+
+tracker:
+  track_thresh: 0.25
+  match_thresh: 0.8
+  track_buffer: 40
+
+analytics:
+  lines:
+    - name: "inbound_lane"
+      enabled: true
+      start_point: [100, 350]
+      end_point: [900, 350]
+      target_classes: [2, 3, 5, 7]
+    - name: "outbound_lane"
+      enabled: true
+      start_point: [1000, 350]
+      end_point: [1800, 350]
+      target_classes: [2, 3, 5, 7]
+  zones:
+    - name: "intersection_box"
+      polygon:
+        - [300, 200]
+        - [1500, 200]
+        - [1500, 800]
+        - [300, 800]
+      alert_cooldown_sec: 5.0
+      min_dwell_time_sec: 3.0
+  heatmap:
+    enabled: true
+    decay: 0.99
+    kernel_size: 31
+    sigma: 15.0
+    alpha: 0.45
+    colormap: "inferno"
+  webhook:
+    enabled: false
+    url: "http://localhost:9000/webhook"
+    events:
+      - "line_crossed_in"
+      - "line_crossed_out"
+      - "zone_intrusion"
+    timeout_sec: 3.0
+    max_retries: 2
+
+api:
+  host: "0.0.0.0"
+  port: 8000
+  stream_fps: 25

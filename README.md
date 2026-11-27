@@ -20,7 +20,7 @@ VisionFlow is an end-to-end, production-ready computer vision and video analytic
 - **Dual Inference Backends:** Hot-swappable detection backends supporting Ultralytics PyTorch (`yolo_torch`) and ONNX Runtime (`yolo_onnx`) with CPU and CUDA execution provider support.
 - **Robust Multi-Object Tracking:** Decoupled ByteTrack tracking engine preserving target IDs through occlusions, temporary detection dropouts, and crowded scenes without requiring heavy Re-ID convolutional models.
 - **Spatial & Temporal Analytics:**
-  - **Bidirectional Line Counter:** Directional vector crossing (`in` / `out`) anchored at target foot contact points (`Position.BOTTOM_CENTER`) to prevent boundary jitter.
+  - **Bidirectional Line Counter & Multi-Lane Tracking:** Directional vector crossing (`in` / `out`) anchored at target foot contact points (`Position.BOTTOM_CENTER`). Supports multiple named counting lines with lane-specific class filters (e.g. `configs/traffic.yaml`).
   - **Polygon Zone Intrusion & Dwell Time:** Point-in-polygon containment detection with configurable minimum dwell thresholds and alert cooldown suppression.
   - **Foot-Traffic Density Heatmap:** Cumulative 2D spatial density matrix with Gaussian smoothing, temporal decay, live video overlay blending, and standalone export.
   - **Asynchronous Webhook Alerts:** Non-blocking background worker dispatching HTTP POST notifications on crossing and intrusion events with Bearer/custom token auth and retries.
@@ -187,9 +187,14 @@ The pipeline is configured via `configs/default.yaml` and validated strictly at 
 | **`tracker`** | `track_thresh` | float | `0.25` | Minimum detection confidence to initialize new tracks. |
 | | `match_thresh` | float | `0.8` | IoU association threshold for matching existing tracks. |
 | | `track_buffer` | int | `30` | Number of lost frames before terminating a track identity. |
-| **`analytics.line_counter`** | `enabled` | bool | `true` | Toggle bidirectional line crossing counting. |
+| **`analytics.line_counter`** | `enabled` | bool | `true` | Toggle single bidirectional line crossing counting. |
 | | `start_point` | list[int] | `[100, 500]` | Starting `[x, y]` coordinates of the directed line. |
 | | `end_point` | list[int] | `[1800, 500]` | Ending `[x, y]` coordinates of the directed line. |
+| **`analytics.lines`** | `name` | string | `"inbound_lane"`| Optional list of multiple named counting lines. |
+| | `enabled` | bool | `true` | Toggle line counter for this specific lane/line. |
+| | `start_point` | list[int] | `[x, y]` | Starting coordinates for this specific line. |
+| | `end_point` | list[int] | `[x, y]` | Ending coordinates for this specific line. |
+| | `target_classes` | list[int] | `[2, 3, 5, 7]` | Optional class IDs filter for this line (e.g. vehicles only). |
 | **`analytics.zones`** | `name` | string | `"entrance_zone"` | Unique identifier for the polygon zone. |
 | | `polygon` | list[list[int]]| `[...]` | Ordered vertices `[[x1, y1], [x2, y2], ...]` defining zone. |
 | | `min_dwell_time_sec` | float | `2.0` | Dwell duration before firing a `ZONE_DWELL` alert. |
