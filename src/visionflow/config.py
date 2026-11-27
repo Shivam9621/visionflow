@@ -108,12 +108,38 @@ class HeatmapConfig(BaseModel):
     )
 
 
+class WebhookConfig(BaseModel):
+    """Configuration for automated webhook event dispatching."""
+
+    enabled: bool = Field(default=False, description="Enable webhook notification dispatching")
+    url: str = Field(
+        default="http://localhost:9000/webhook", description="Target webhook HTTP POST URL"
+    )
+    events: list[str] = Field(
+        default_factory=lambda: [
+            "line_crossed_in",
+            "line_crossed_out",
+            "zone_intrusion",
+        ],
+        description="Event types that trigger a webhook dispatch",
+    )
+    timeout_sec: float = Field(default=3.0, gt=0.0, description="HTTP request timeout in seconds")
+    max_retries: int = Field(default=2, ge=0, description="Maximum retry attempts on network error")
+    secret_header: str | None = Field(
+        default=None, description="Optional custom header name for authorization"
+    )
+    secret_token: str | None = Field(
+        default=None, description="Optional secret token / bearer token"
+    )
+
+
 class AnalyticsConfig(BaseModel):
     """Configuration for pipeline spatial and temporal analytics."""
 
     line_counter: LineCounterConfig = Field(default_factory=LineCounterConfig)
     zones: list[ZoneConfig] = Field(default_factory=list)
     heatmap: HeatmapConfig = Field(default_factory=HeatmapConfig)
+    webhook: WebhookConfig = Field(default_factory=WebhookConfig)
 
 
 class APIConfig(BaseModel):

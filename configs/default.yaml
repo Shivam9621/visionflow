@@ -41,6 +41,17 @@ analytics:
     sigma: 15.0
     alpha: 0.45
     colormap: "jet"
+  webhook:
+    enabled: false
+    url: "http://localhost:9000/webhook"
+    events:
+      - "line_crossed_in"
+      - "line_crossed_out"
+      - "zone_intrusion"
+    timeout_sec: 3.0
+    max_retries: 2
+    secret_header: "X-VisionFlow-Secret"
+    secret_token: null
 
 api:
   host: "0.0.0.0"

@@ -12,6 +12,7 @@ import numpy as np
 from visionflow.analytics.events import AnalyticsEvent, EventManager
 from visionflow.analytics.heatmap import HeatmapAnalytics
 from visionflow.analytics.line_counter import LineCounterAnalytics
+from visionflow.analytics.webhook import WebhookDispatcher
 from visionflow.analytics.zones import ZoneAnalyticsManager
 from visionflow.config import PipelineConfig
 from visionflow.detect.base import BaseDetector
@@ -84,6 +85,12 @@ class AnalyticsPipeline:
         self.zone_manager = ZoneAnalyticsManager(config.analytics.zones)
         self.heatmap = HeatmapAnalytics(config.analytics.heatmap)
         self.event_manager = EventManager(log_path=event_log_path)
+
+        # Initialize webhook dispatcher
+        self.webhook_dispatcher = WebhookDispatcher(config.analytics.webhook)
+        if config.analytics.webhook.enabled:
+            self.webhook_dispatcher.start()
+            self.event_manager.add_subscriber(self.webhook_dispatcher.dispatch)
 
         # Initialize visualizer
         self.visualizer = Visualizer(enable_trails=enable_trails)
@@ -196,3 +203,8 @@ class AnalyticsPipeline:
     def get_heatmap_image(self) -> np.ndarray:
         """Return standalone cumulative foot-traffic heatmap image."""
         return self.heatmap.get_standalone_image()
+
+    def close(self) -> None:
+        """Release pipeline resources and terminate background workers."""
+        if hasattr(self, "webhook_dispatcher") and self.webhook_dispatcher.is_running():
+            self.webhook_dispatcher.stop()

@@ -23,6 +23,7 @@ VisionFlow is an end-to-end, production-ready computer vision and video analytic
   - **Bidirectional Line Counter:** Directional vector crossing (`in` / `out`) anchored at target foot contact points (`Position.BOTTOM_CENTER`) to prevent boundary jitter.
   - **Polygon Zone Intrusion & Dwell Time:** Point-in-polygon containment detection with configurable minimum dwell thresholds and alert cooldown suppression.
   - **Foot-Traffic Density Heatmap:** Cumulative 2D spatial density matrix with Gaussian smoothing, temporal decay, live video overlay blending, and standalone export.
+  - **Asynchronous Webhook Alerts:** Non-blocking background worker dispatching HTTP POST notifications on crossing and intrusion events with Bearer/custom token auth and retries.
   - **Audit Logging:** In-memory ring buffer for sub-millisecond API queries combined with persistent structured JSON Lines logging (`logs/events.jsonl`).
 - **Real-Time Telemetry & Streaming:** Built-in FastAPI application providing an MJPEG video stream (`/stream`), real-time JSON metrics (`/metrics`), event query feeds (`/events`), dynamic runtime zone updates (`POST /config/zones`), and an HTML5 web dashboard (`/`).
 - **Production Hardened & Containerized:** Multi-stage Docker image built on Debian slim, non-root unprivileged execution (`appuser:10001`), and container healthcheck probes.
@@ -199,6 +200,13 @@ The pipeline is configured via `configs/default.yaml` and validated strictly at 
 | | `sigma` | float | `15.0` | Gaussian smoothing standard deviation. |
 | | `alpha` | float | `0.45` | Overlay blending transparency against the video frame. |
 | | `colormap` | string | `"jet"` | OpenCV colormap name (`"jet"`, `"inferno"`, `"turbo"`). |
+| **`analytics.webhook`** | `enabled` | bool | `false` | Toggle asynchronous HTTP POST webhook alerts. |
+| | `url` | string | `"http://.../webhook"` | Destination webhook HTTP POST URL. |
+| | `events` | list[str] | `["line_crossed_in", ...]` | Target events triggering webhook delivery. |
+| | `timeout_sec` | float | `3.0` | HTTP request timeout in seconds. |
+| | `max_retries` | int | `2` | Number of retry attempts on network or 5xx errors. |
+| | `secret_header` | string | `"X-VisionFlow-Secret"` | Optional custom header name for authorization. |
+| | `secret_token` | string | `null` | Optional secret authorization token. |
 | **`api`** | `host` | string | `"0.0.0.0"` | Network interface to bind HTTP server. |
 | | `port` | int | `8000` | Network port for HTTP and MJPEG streaming. |
 | | `stream_fps` | int | `25` | Maximum FPS rate for MJPEG stream output. |

@@ -269,6 +269,38 @@ This document tracks technical decisions, architecture rationale, experiments, b
   - Added test case in [`tests/test_api.py`](file:///C:/dev/visionflow/tests/test_api.py) verifying the `/heatmap` HTTP response headers and JPEG payload.
   - All 26 tests passing across the test suite.
 
+---
+
+## Stretch Goal 2: Asynchronous Webhook Alert Dispatcher
+
+- **Date:** 2026-11-27
+- **Architecture & Implementation:**
+  - `visionflow.analytics.webhook.WebhookDispatcher`:
+    - Non-blocking background worker thread (`threading.Thread`) operating over a bounded queue (`queue.Queue(maxsize=1000)`).
+    - Guarantees video processing throughput is never impacted by network latency or slow HTTP webhook consumers.
+    - Event filtering: only dispatches configured event types (`line_crossed_in`, `line_crossed_out`, `zone_intrusion`).
+    - Standardized JSON payload formatting (`source: "visionflow"`, typed event dictionary with ISO UTC timestamps and track metadata).
+    - Flexible authorization: supports custom header tokens (e.g. `X-VisionFlow-Secret`) or standard `Authorization: Bearer <token>`.
+    - Resilient delivery: configurable HTTP timeout (`timeout_sec`), retry attempts (`max_retries`), and exponential backoff retry logic on network or 5xx server errors.
+    - Graceful lifecycle management: `stop()` flushes or drains queued alerts and safely joins worker thread.
+  - `visionflow.analytics.events.EventManager`:
+    - Added callback subscriber mechanism (`add_subscriber(callback)`), cleanly decoupling event producers from consumers.
+  - `visionflow.config.WebhookConfig`:
+    - Added Pydantic v2 schema validated configuration: `enabled`, `url`, `events`, `timeout_sec`, `max_retries`, `secret_header`, `secret_token`.
+  - `visionflow.pipeline.AnalyticsPipeline` & `PipelineService`:
+    - Subscribed `WebhookDispatcher.dispatch` to `EventManager.publish` when enabled.
+    - Added resource teardown in `pipeline.close()` called during graceful service shutdown.
+- **Verification & Tests:**
+  - Added [`tests/test_webhook.py`](file:///C:/dev/visionflow/tests/test_webhook.py) with 7 test cases covering:
+    - Disabled state no-op behavior.
+    - Event type whitelist filtering.
+    - Custom header and Bearer token formatting.
+    - Retry mechanism and recovery across transient server outages.
+    - Exhausted retry handling and failure metrics.
+    - Event manager pub/sub integration.
+  - All 33 tests passing across the test suite.
+
+
 
 
 

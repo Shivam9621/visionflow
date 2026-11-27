@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 from collections import deque
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
@@ -57,12 +59,22 @@ class EventManager:
         """
         self.log_path = Path(log_path) if log_path else None
         self._history: deque[AnalyticsEvent] = deque(maxlen=max_history)
+        self._subscribers: list[Callable[[AnalyticsEvent], None]] = []
 
         if self.log_path is not None:
             self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
+    def add_subscriber(self, callback: Callable[[AnalyticsEvent], None]) -> None:
+        """Register a callback subscriber to receive published events.
+
+        Args:
+            callback: Function accepting an AnalyticsEvent.
+        """
+        if callback not in self._subscribers:
+            self._subscribers.append(callback)
+
     def publish(self, event: AnalyticsEvent) -> None:
-        """Publish a new event, buffering in memory and appending to JSONL log.
+        """Publish a new event, buffering in memory, appending to JSONL log, and alerting subscribers.
 
         Args:
             event: AnalyticsEvent instance to record.
@@ -72,6 +84,10 @@ class EventManager:
         if self.log_path is not None:
             with open(self.log_path, mode="a", encoding="utf-8") as f:
                 f.write(event.to_json() + "\n")
+
+        for subscriber in self._subscribers:
+            with contextlib.suppress(Exception):
+                subscriber(event)
 
     def get_recent(self, limit: int = 50) -> list[AnalyticsEvent]:
         """Retrieve recent events in reverse chronological order (newest first).

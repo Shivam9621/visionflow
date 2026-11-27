@@ -84,6 +84,7 @@ class PipelineService:
         if self._thread is not None and self._thread.is_alive():
             self._thread.join(timeout=2.0)
         self._thread = None
+        self.pipeline.close()
         logger.info("PipelineService background worker stopped.")
 
     def _worker_loop(self) -> None:
