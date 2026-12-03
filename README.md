@@ -10,7 +10,7 @@ VisionFlow is an end-to-end, production-ready computer vision and video analytic
 ## Demo
 
 ![VisionFlow Live Analytics Demo](docs/assets/demo.gif)
-*Placeholder: Live video analytics demonstrating multi-object detection, ByteTrack motion trails, bidirectional line crossing, polygon intrusion zones, and the telemetry HUD overlay.*
+*Live VisionFlow pipeline running YOLOv11 (`yolo11n.pt`) + ByteTrack multi-object tracking, motion trails, bidirectional line crossing (`IN` / `OUT`), polygon intrusion zone dwell alerts, and real-time telemetry HUD.*
 
 ---
 
